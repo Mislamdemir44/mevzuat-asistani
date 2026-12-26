@@ -61,7 +61,7 @@ pytest
 
 - **Hukuki danışmanlık değildir.** Maddeyi mutlaka sayfadaki bağlantıdan resmî metniyle karşılaştırın.
 - Metinler Kasım 2026 tarihli derlemedendir; sonraki değişiklikler yoktur.
-- Yalnızca kanunları kapsar. Anayasa, yönetmelik ve mahkeme kararları yoktur.
+- Anayasa ve kanunları kapsar. Yönetmelikler ve mahkeme kararları yoktur.
 - Kısa cevapların doğruluğu ölçülmedi; kullanılan modele bağlıdır.
 
 ## Kaynaklar
