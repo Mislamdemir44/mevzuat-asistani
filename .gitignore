@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+venv/
+.venv/
+# İndirilen kanun metinleri ve oluşturulan veritabanı
+veri/

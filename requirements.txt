@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+numpy
+pyarrow
+torch
+transformers

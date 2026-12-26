@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mevzuat Asistanı</title>
+<style>
+  :root { --murekkep:#1f2421; --soluk:#5f6862; --cizgi:#d8ddd9; --zemin:#f7f8f6; --vurgu:#7a1f2b; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--murekkep); background:var(--zemin); font:16px/1.6 "Segoe UI",system-ui,sans-serif; }
+  main { max-width:820px; margin:0 auto; padding:40px 20px 60px; }
+  h1 { font:600 30px/1.2 Georgia,"Times New Roman",serif; margin:0 0 4px; }
+  .soluk { color:var(--soluk); font-size:14px; }
+  form { display:flex; gap:10px; margin:24px 0 10px; }
+  input { flex:1; min-width:0; font:inherit; padding:12px 14px; border:1px solid #a9b2ac; border-radius:6px; background:#fff; color:inherit; }
+  button { font:inherit; cursor:pointer; }
+  form button { font-weight:600; border:0; border-radius:6px; padding:0 22px; background:var(--vurgu); color:#fff; }
+  form button:disabled { opacity:.6; cursor:wait; }
+  :focus-visible { outline:3px solid #d99aa3; outline-offset:1px; }
+  #ornekler { display:flex; flex-wrap:wrap; gap:4px 16px; margin-bottom:28px; }
+  #ornekler button { border:0; background:none; padding:4px 0; color:var(--vurgu); text-decoration:underline; text-align:left; }
+  #cevap { background:#fff; border:1px solid var(--cizgi); border-radius:8px; padding:16px 18px; margin-bottom:22px; white-space:pre-line; }
+  #cevap b { display:block; margin-bottom:4px; }
+  article { padding:18px 0; border-top:1px solid var(--cizgi); }
+  article h2 { font:600 19px/1.35 Georgia,serif; margin:0 0 2px; }
+  article p { margin:10px 0; white-space:pre-line; overflow-wrap:anywhere; }
+  article.kisa p { display:-webkit-box; -webkit-line-clamp:7; -webkit-box-orient:vertical; overflow:hidden; }
+  article button { border:0; background:none; padding:0; margin-right:16px; color:var(--vurgu); text-decoration:underline; font-size:14px; }
+  article a { color:var(--vurgu); font-size:14px; }
+  mark { background:#f6e3b4; color:inherit; padding:0 1px; }
+  [hidden] { display:none !important; }
+  @media (max-width:520px) { main { padding-top:24px; } form { flex-direction:column; } form button { padding:12px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mevzuat Asistanı</h1>
+  <div class="soluk" id="durum">Kanunlar yükleniyor…</div>
+  <form id="form">
+    <input id="soru" aria-label="Sorunuz" placeholder="Örneğin: Ev sahibi kaç aylık depozito isteyebilir?" minlength="2" maxlength="500" required autofocus>
+    <button>Ara</button>
+  </form>
+  <div id="ornekler"></div>
+  <div id="cevap" aria-live="polite" hidden></div>
+  <div id="sonuc" aria-live="polite"></div>
+  <p class="soluk">Bu araç bilgi amaçlıdır, hukuki danışmanlık değildir. Metinler Kasım 2026 tarihli bir derlemedendir; işlem yapmadan önce maddeyi resmî sayfasından doğrulayın.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let model = null, sira = 0;
+const el = (ad, sinif, ...ic) => { const e = document.createElement(ad); if (sinif) e.className = sinif; e.append(...ic); return e; };
+async function istek(yol, govde) {
+  const r = await fetch(yol, govde && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(govde) });
+  if (!r.ok) throw new Error();
+  return r.json();
+}
+const kucult = m => m.toLocaleLowerCase('tr');
+// Sorudaki kelimelerin kökünü metinde işaretler. Metin HTML olarak değil, düz metin olarak eklenir.
+function isaretle(metin, soru) {
+  const kokler = new Set((kucult(soru).match(/[a-zçğıöşüâîû]{4,}/g) || []).map(k => k.slice(0, 5)));
+  const p = el('p');
+  for (const parca of metin.split(/([A-Za-zÇĞİÖŞÜçğıöşüâîû]+)/))
+    p.append(parca.length > 3 && kokler.has(kucult(parca).slice(0, 5)) ? el('mark', '', parca) : parca);
+  return p;
+}
+function kart(m, no, soru) {
+  const a = el('article', 'kisa', el('h2', '', `${no}. ${m.madde || 'Madde numarası belirlenemedi'}`),
+    el('div', 'soluk', `${m.kanun_no} sayılı ${m.kanun_adi}`), isaretle(m.metin, soru));
+  a.id = `kaynak-${no}`;
+  const alt = el('div'), ac = el('button', '', 'Tamamını göster');
+  ac.onclick = () => { ac.textContent = a.classList.toggle('kisa') ? 'Tamamını göster' : 'Kısalt'; };
+  const bag = el('a', '', 'Resmî sayfada aç'); bag.href = m.url; bag.target = '_blank'; bag.rel = 'noopener';
+  alt.append(ac, bag); a.append(alt);
+  requestAnimationFrame(() => { const p = a.querySelector('p'); if (p.scrollHeight <= p.clientHeight + 2) { ac.hidden = true; a.classList.remove('kisa'); } });
+  return a;
+}
+$('form').onsubmit = async olay => {
+  olay.preventDefault();
+  const soru = $('soru').value.trim(), bu = ++sira, dugme = $('form').querySelector('button');
+  dugme.disabled = true; $('cevap').hidden = true;
+  try {
+    const maddeler = await istek('/ara', { soru });
+    $('sonuc').replaceChildren(...(maddeler.length ? maddeler.map((m, i) => kart(m, i + 1, soru)) : [el('p', '', 'Uygun madde bulunamadı. Soruyu başka kelimelerle yazmayı deneyin.')]));
+    if (model && maddeler.length) {
+      $('cevap').hidden = false; $('cevap').textContent = 'Cevap yazılıyor…';
+      istek('/cevapla', { soru }).then(({ cevap }) => {
+        if (bu !== sira) return;
+        $('cevap').hidden = !cevap;
+        if (cevap) $('cevap').replaceChildren(el('b', '', 'Kısa cevap'), cevap, el('div', 'soluk', `Köşeli parantezdeki sayılar aşağıdaki maddeleri gösterir. Cevabı ${model} yazdı; maddeyle karşılaştırın.`));
+      }).catch(() => { if (bu === sira) $('cevap').hidden = true; });
+    }
+  } catch { $('sonuc').replaceChildren(el('p', '', 'Arama yapılamadı. Program çalışıyor mu? Pencereyi kontrol edip yeniden deneyin.')); }
+  dugme.disabled = false;
+};
+for (const ornek of ['Bir yıl çalıştım, kaç gün iznim var?', 'İnternetten aldığım ürünü iade edebilir miyim?', 'Kiraya en fazla ne kadar zam yapılır?', '4857 sayılı kanun madde 17']) {
+  const b = el('button', '', ornek); b.type = 'button'; b.onclick = () => { $('soru').value = ornek; $('form').requestSubmit(); }; $('ornekler').append(b);
+}
+istek('/durum').then(d => {
+  model = d.model;
+  $('durum').textContent = `${d.kanun.toLocaleString('tr')} kanun, ${d.madde.toLocaleString('tr')} madde. ` + (model ? `Kısa cevapları ${model} yazar.` : 'Kısa cevap için Ollama kurulu ve açık olmalı; arama onsuz da çalışır.');
+}).catch(() => { $('durum').textContent = 'Program yanıt vermiyor.'; });
+</script>
+</body>
+</html>
